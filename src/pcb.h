@@ -1,6 +1,7 @@
 #pragma once
 #include <stddef.h>
-#include <stdio.h> 
+#include <stdio.h>
+#include "queue.h"
 
 typedef size_t pid;
 
@@ -17,7 +18,8 @@ struct PCB {
 
 int pcb_has_next_instruction(struct PCB *pcb);
 size_t pcb_next_instruction(struct PCB *pcb);
-struct PCB *create_process(const char *filename);
+struct PCB *create_process(struct queue *q, const char *filename);
 struct PCB *create_process_from_FILE(FILE *f);
+struct PCB *create_process_from_PCB(struct PCB *pcb);
 void free_pcb(struct PCB *pcb);
 

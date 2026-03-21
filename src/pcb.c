@@ -4,6 +4,7 @@
 #include "shell.h" // MAX_USER_INPUT
 #include "shellmemory.h"
 #include "pcb.h"
+#include "queue.h"
 
 int pcb_has_next_instruction(struct PCB *pcb) {
     return pcb->pc < pcb->line_count;
@@ -15,13 +16,23 @@ size_t pcb_next_instruction(struct PCB *pcb) {
     return i;
 }
 
-struct PCB *create_process(const char *filename) {
-    FILE *script = fopen(filename, "rt");
-    if (!script) {
-        perror("failed to open file for create_process");
-        return NULL;
+// 1.2.1.1 set up process sharing
+struct PCB *create_process(struct queue *q, const char *filename) {
+    struct PCB *pcb = NULL;
+    struct PCB *pcb_already_scheduled = program_already_scheduled(q, filename);
+    if (pcb_already_scheduled != NULL) {
+        pcb = create_process_from_PCB(pcb_already_scheduled);
     }
-    struct PCB *pcb = create_process_from_FILE(script);
+    else {
+        FILE *script = fopen(filename, "rt");
+        if (!script) {
+            perror("failed to open file for create_process");
+            return NULL;
+        }
+        pcb = create_process_from_FILE(script);
+    }
+    static pid fresh_pid = 1;
+    pcb->pid = fresh_pid++;
     pcb->name = strdup(filename);
     return pcb;
 }
@@ -29,17 +40,14 @@ struct PCB *create_process(const char *filename) {
 
 struct PCB *create_process_from_FILE(FILE *script) {
     struct PCB *pcb = malloc(sizeof(struct PCB));
-    static pid fresh_pid = 1;
-    pcb->pid = fresh_pid++;
+    pcb->pid = 0;
     pcb->name = "";
     pcb->next = NULL;
     pcb->pc = 0;
     pcb->line_count = 0;
     pcb->line_base = 0;
     char linebuf[MAX_USER_INPUT];
-    while (!feof(script)) {
-        memset(linebuf, 0, sizeof(linebuf));
-        fgets(linebuf, MAX_USER_INPUT, script);
+    while (fgets(linebuf, MAX_USER_INPUT, script) != NULL) {
 
         size_t index = allocate_line(linebuf);
         if (index == (size_t)(-1)) {
@@ -55,6 +63,19 @@ struct PCB *create_process_from_FILE(FILE *script) {
     }
     fclose(script);
     pcb->duration = pcb->line_count;
+    return pcb;
+}
+
+// 1.2.1.1 set up process sharing
+struct PCB *create_process_from_PCB(struct PCB *pcb_already_scheduled) {
+    struct PCB *pcb = malloc(sizeof(struct PCB));
+    pcb->pid = 0;
+    pcb->name = "";
+    pcb->next = NULL;
+    pcb->pc = 0;
+    pcb->line_count = pcb_already_scheduled->line_count;
+    pcb->line_base = pcb_already_scheduled->line_base;
+    pcb->duration = pcb_already_scheduled->duration;
     return pcb;
 }
 

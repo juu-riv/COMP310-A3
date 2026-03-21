@@ -5,10 +5,6 @@
 #include "pcb.h"
 #include "queue.h"
 
-struct queue {
-    struct PCB *head;
-};
-
 struct queue *alloc_queue() {
     struct queue *q = malloc(sizeof(struct queue));
     q->head = NULL;
@@ -26,13 +22,13 @@ void free_queue(struct queue *q) {
     free(q);
 }
 
-int program_already_scheduled(struct queue *q, char *name) {
+struct PCB *program_already_scheduled(struct queue *q, char *name) {
     struct PCB *p = q->head;
     while (p) {
-        if (strcmp(p->name, name) == 0) return 1;
+        if (strcmp(p->name, name) == 0) return p;
         p = p->next;
     }
-    return 0;
+    return NULL;
 }
 
 
