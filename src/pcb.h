@@ -3,15 +3,20 @@
 #include <stdio.h>
 #include "queue.h"
 
+#define FRAME_SIZE 3
+
 typedef size_t pid;
 
 struct PCB {
     pid pid;
     char *name;
-    size_t line_base;
-    size_t line_count;
-    size_t duration;
     size_t pc;
+    size_t duration;
+
+    size_t *page_table;
+    size_t page_count;
+    size_t line_count;
+
     struct PCB *next;
 };
 

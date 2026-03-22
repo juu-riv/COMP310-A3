@@ -9,7 +9,7 @@
 #define false 0
 
 
-// Helper functions
+// helper functions
 int match(char *model, char *var) {
     int i, len = strlen(var), matchCount = 0;
     for (i = 0; i < len; i++) {
@@ -22,15 +22,7 @@ int match(char *model, char *var) {
         return 0;
 }
 
-
-
 // for exec memory
-
-struct program_line {
-    int allocated; // for sanity-checking
-    char *line;
-};
-
 struct program_line linememory[MEM_SIZE];
 size_t next_free_line = 0;
 
@@ -77,17 +69,8 @@ const char *get_line(size_t index) {
     return linememory[index].line;
 }
 
-
-// Shell memory functions
-
-struct memory_struct { // block or line
-    char *var;
-    char *value;
-};
-
+// shell memory functions
 struct memory_struct shellmemory[MEM_SIZE];
-
-
 
 void mem_init() {
     int i;
@@ -130,4 +113,53 @@ char *mem_get_value(char *var_in) {
         }
     }
     return NULL;
+}
+
+// 1.2.1.2 partitioning the shell memory
+struct program_line frame_store[FRAMESIZE];
+struct frame frame_table[FRAME_NUM];
+
+void init_frame_store() {
+    for (int i = 0; i < FRAMESIZE; i++) {
+        frame_store[i].allocated = -1;
+        frame_store[i].line = NULL;
+    }
+    for (int i = 0; i < FRAME_NUM; i++) {
+        frame_table[i].in_use = 0;
+        frame_table[i].last_use = 0;
+        frame_table[i].page_number = -1;
+        frame_table[i].owner = NULL;
+    }
+}
+
+int find_free_frame() {
+    for (int i = 0; i < FRAME_NUM; i++) {
+        if (!frame_table[i].in_use) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int load_page(char *lines[FRAME_SIZE], struct PCB *pcb, int page_number) {
+    int frame = find_free_frame();
+    if (frame == -1) {
+        return -1;
+    }
+
+    frame_table[frame].in_use = 1;
+    frame_table[frame].owner = pcb; // list?
+    frame_table[frame].page_number = page_number;
+
+    for (int i = 0; i < FRAME_SIZE; i++) {
+        int index = frame * FRAME_SIZE + i;
+        frame_store[index].allocated = 1;
+        if (lines[i] != NULL) {
+            frame_store[index].line = strdup(lines[i]);
+        }
+        else {
+            frame_store[index].line = NULL;
+        }
+    }
+    return frame;
 }
