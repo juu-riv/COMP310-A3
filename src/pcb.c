@@ -11,10 +11,14 @@ int pcb_has_next_instruction(struct PCB *pcb) {
 }
 
 size_t pcb_next_instruction(struct PCB *pcb) {
-    if (pcb->pc >= pcb->line_count) {return (size_t) (-1);}
-    size_t i = pcb->page_table[pcb->pc];
-    pcb->pc++;
-    return i;
+    if (pcb->pc >= pcb->line_count) return (size_t)-1;
+
+    size_t pc = pcb->pc++;
+    int page = pc / FRAME_SIZE;
+    int offset = pc % FRAME_SIZE;
+    int frame = pcb->program->page_table[page];
+
+    return frame * FRAME_SIZE + offset;
 }
 
 // 1.2.1.1 set up process sharing
@@ -30,29 +34,32 @@ struct PCB *create_process(struct queue *q, const char *filename) {
             perror("failed to open file for create_process");
             return NULL;
         }
-        pcb = create_process_from_FILE(script);
+        pcb = create_process_from_FILE(script, filename);
     }
+
     static pid fresh_pid = 1;
     pcb->pid = fresh_pid++;
-    pcb->name = strdup(filename);
+
     return pcb;
 }
 
 // 1.2.1.2 partitioning the shell memory
-struct PCB *create_process_from_FILE(FILE *script) {
+struct PCB *create_process_from_FILE(FILE *script, const char *filename) {
     struct PCB *pcb = malloc(sizeof(struct PCB));
     pcb->pid = 0;
-    pcb->name = "";
-    pcb->next = NULL;
     pcb->pc = 0;
     pcb->line_count = 0;
 
+    int capacity = 1;
+    pcb->program = malloc(sizeof(struct program));
+    pcb->program->name = strdup(filename);
+    pcb->program->page_table = malloc(sizeof(size_t) * capacity);
+    pcb->program->page_count = 0;
+
+    pcb->next = NULL;
+
     char *lines[FRAME_SIZE] = {NULL};
     int lines_index = 0;
-
-    int capacity = 1;
-    pcb->page_table = malloc(sizeof(int) * capacity);
-    pcb->page_count = 0;
 
     char linebuf[MAX_USER_INPUT];
     while (fgets(linebuf, MAX_USER_INPUT, script) != NULL) {
@@ -62,21 +69,22 @@ struct PCB *create_process_from_FILE(FILE *script) {
 
         if (lines_index == FRAME_SIZE) {
 
-            if (pcb->page_count >= capacity) {
+            if (pcb->program->page_count >= capacity) {
                 capacity *= 2;
-                pcb->page_table = realloc(pcb->page_table, sizeof(int) * capacity);
+                pcb->program->page_table = realloc(pcb->program->page_table, sizeof(size_t) * capacity);
             }
 
-            int frame = load_page(lines, pcb, pcb->page_count);
+            int frame = load_page(lines, pcb->program, pcb->program->page_count);
             if (frame == -1) {
                 free_pcb(pcb);
                 fclose(script);
                 return NULL;
             }
 
-            pcb->page_table[pcb->page_count++] = frame;
+            pcb->program->page_table[pcb->program->page_count++] = frame;
 
             for (int i = 0; i < FRAME_SIZE; i++) {
+                free(lines[i]);
                 lines[i] = NULL;
             }
             lines_index = 0;
@@ -84,19 +92,27 @@ struct PCB *create_process_from_FILE(FILE *script) {
     }
 
     if (lines_index > 0) {
-        if (pcb->page_count >= capacity) {
+        if (pcb->program->page_count >= capacity) {
             capacity *= 2;
-            pcb->page_table = realloc(pcb->page_table, sizeof(int) * capacity);
+            pcb->program->page_table = realloc(pcb->program->page_table, sizeof(size_t) * capacity);
         }
 
-        int frame = load_page(lines, pcb, pcb->page_count);
+        int frame = load_page(lines, pcb->program, pcb->program->page_count);
         if (frame == -1) {
             free_pcb(pcb);
             fclose(script);
             return NULL;
         }
 
-        pcb->page_table[pcb->page_count++] = frame;
+        pcb->program->page_table[pcb->program->page_count++] = frame;
+
+        for (int i = 0; i < FRAME_SIZE; i++) {
+            if (lines[i] != NULL) {
+                free(lines[i]);
+                lines[i] = NULL;
+            }
+        }
+        lines_index = 0;
 
     }
     fclose(script);
@@ -105,22 +121,18 @@ struct PCB *create_process_from_FILE(FILE *script) {
 }
 
 // 1.2.1.1 set up process sharing
+// 1.2.1.2 partitioning the shell memory
 struct PCB *create_process_from_PCB(struct PCB *pcb_already_scheduled) {
     struct PCB *pcb = malloc(sizeof(struct PCB));
     pcb->pid = 0;
-    pcb->name = "";
-    pcb->next = NULL;
     pcb->pc = 0;
-    pcb->line_count = pcb_already_scheduled->line_count;
-    pcb->page_table = pcb_already_scheduled->page_table;
-    pcb->page_count = pcb_already_scheduled->page_count;
     pcb->duration = pcb_already_scheduled->duration;
+    pcb->line_count = pcb_already_scheduled->line_count;
+    pcb->program = pcb_already_scheduled->program;
+    pcb->next = NULL;
     return pcb;
 }
 
 void free_pcb(struct PCB *pcb) {
-    if (strcmp("", pcb->name)) {
-        free(pcb->name);
-    }
     free(pcb);
 }

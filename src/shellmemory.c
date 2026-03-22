@@ -8,7 +8,7 @@
 #define true 1
 #define false 0
 
-
+/*
 // helper functions
 int match(char *model, char *var) {
     int i, len = strlen(var), matchCount = 0;
@@ -63,15 +63,13 @@ void free_line(size_t index) {
     linememory[index].allocated = false;
     linememory[index].line = NULL;
 }
-
-const char *get_line(size_t index) {
-    assert(linememory[index].allocated);
-    return linememory[index].line;
+*/
+// 1.2.1.2 partitioning the shell memory
+const char *get_line(size_t instr) {
+    return frame_store[instr].line;
 }
 
 // shell memory functions
-struct memory_struct shellmemory[MEM_SIZE];
-
 void mem_init() {
     int i;
     for (i = 0; i < MEM_SIZE; i++) {
@@ -116,12 +114,9 @@ char *mem_get_value(char *var_in) {
 }
 
 // 1.2.1.2 partitioning the shell memory
-struct program_line frame_store[FRAMESIZE];
-struct frame frame_table[FRAME_NUM];
-
 void init_frame_store() {
-    for (int i = 0; i < FRAMESIZE; i++) {
-        frame_store[i].allocated = -1;
+    for (int i = 0; i < FRAME_STORE_SIZE; i++) {
+        frame_store[i].allocated = 0;
         frame_store[i].line = NULL;
     }
     for (int i = 0; i < FRAME_NUM; i++) {
@@ -141,18 +136,23 @@ int find_free_frame() {
     return -1;
 }
 
-int load_page(char *lines[FRAME_SIZE], struct PCB *pcb, int page_number) {
+int load_page(char *lines[FRAME_SIZE], struct program *program, int page_number) {
     int frame = find_free_frame();
     if (frame == -1) {
         return -1;
     }
 
     frame_table[frame].in_use = 1;
-    frame_table[frame].owner = pcb; // list?
+    frame_table[frame].owner = program;
     frame_table[frame].page_number = page_number;
 
     for (int i = 0; i < FRAME_SIZE; i++) {
         int index = frame * FRAME_SIZE + i;
+
+        if (frame_store[index].line != NULL) {
+            free(frame_store[index].line);
+        }
+
         frame_store[index].allocated = 1;
         if (lines[i] != NULL) {
             frame_store[index].line = strdup(lines[i]);

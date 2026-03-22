@@ -1,11 +1,10 @@
 #pragma once
 #include <stdbool.h>
+#include "schedule_policy.h"
 
 struct queue {
     struct PCB *head;
 };
-
-#include "schedule_policy.h"
 
 
 struct queue *alloc_queue();
