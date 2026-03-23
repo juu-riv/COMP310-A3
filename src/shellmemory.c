@@ -72,6 +72,7 @@ void free_line(size_t index) {
 */
 // 1.2.1.2 partitioning the shell memory
 const char *get_line(size_t instr) {
+    if (instr >= FRAME_STORE_SIZE) { return NULL; }
     return frame_store[instr].line;
 }
 
@@ -147,7 +148,7 @@ int find_LRU_frame() {
     int frame = -1;
     int least_recently_updated = INT_MAX;
     for (int i = 0; i < FRAME_NUM; i++) {
-        if (frame_table[i].last_use < least_recently_updated) {
+        if (frame_table[i].in_use && frame_table[i].last_use < least_recently_updated) {
             frame = i;
             least_recently_updated = frame_table[i].last_use;
         }
@@ -162,27 +163,48 @@ void update_LRU_frame(int frame) {
 // 1.2.2
 int evict_frame() {
     int victim = find_LRU_frame();
-    printf("Victim page contents:\n");
+    if (victim == -1) {
+        perror("no frame to evict");
+        return -1;
+    }
+
+    printf("Victim page contents:\n\n");
     for (int i = 0; i < FRAME_SIZE; i++) {
         int index = victim * FRAME_SIZE + i;
         if (frame_store[index].line) {
             printf("%s", frame_store[index].line);
             free(frame_store[index].line);
+            frame_store[index].line = NULL;
         }
     }
-    printf("End of victim page contents.\n")
+
+    struct program *owner = frame_table[victim].owner;
+    int page = frame_table[victim].page_number;
+
+    // invalidate page table
+    if (owner != NULL && page >= 0) {
+        owner->page_table[page] = -1;
+    }
+
+    frame_table[victim].in_use = 0;
+    frame_table[victim].last_use = 0;
+    frame_table[victim].owner = NULL;
+    frame_table[victim].page_number = -1;
+
+    printf("\nEnd of victim page contents.\n");
+    return victim;
 }
 
-int load_page(char *lines[FRAME_SIZE], struct program *program, int page_number) {
+int load_page(char *lines[FRAME_SIZE], struct program *program, int page) {
     int frame = find_free_frame();
     if (frame == -1) {
-        return -1;
+        frame = evict_frame();
     }
 
     frame_table[frame].in_use = 1;
     frame_table[frame].last_use = current_time++;
     frame_table[frame].owner = program;
-    frame_table[frame].page_number = page_number;
+    frame_table[frame].page_number = page;
 
     for (int i = 0; i < FRAME_SIZE; i++) {
         int index = frame * FRAME_SIZE + i;
@@ -199,18 +221,24 @@ int load_page(char *lines[FRAME_SIZE], struct program *program, int page_number)
             frame_store[index].line = NULL;
         }
     }
+    program->page_table[page] = frame;
     return frame;
 }
 
 // 1.2.2
-int load_page_from_FILE(struct PCB *pcb, int page, int frame) {
+int load_page_from_FILE(struct program *program, int page) {
+    int frame = find_free_frame();
+    if (frame == -1) {
+        frame = evict_frame();
+    }
+
     frame_table[frame].in_use = 1;
     frame_table[frame].last_use = current_time++;
-    frame_table[frame].owner = pcb->program;
+    frame_table[frame].owner = program;
     frame_table[frame].page_number = page;
 
     // reopen file (pcb->program->name)
-    FILE *script = fopen(pcb->program->name, "rt");
+    FILE *script = fopen(program->name, "rt");
     if (!script) {
         perror("failed to open file for create_process");
         return -1;
@@ -223,10 +251,14 @@ int load_page_from_FILE(struct PCB *pcb, int page, int frame) {
         current_line++;
     }
     // read three lines
-    for (int i = 0; i < FRAME_SIZE; i++) {
-        int index = frame * FRAME_SIZE + i;
+    for (int offset = 0; offset < FRAME_SIZE; offset++) {
+        // write into frame
+        int index = frame * FRAME_SIZE + offset;
         if (fgets(linebuf, MAX_USER_INPUT, script) != NULL) {
             frame_store[index].allocated = 1;
+            if (frame_store[index].line != NULL) {
+                free(frame_store[index].line);
+            }
             frame_store[index].line = strdup(linebuf);
         }
         else {
@@ -234,7 +266,8 @@ int load_page_from_FILE(struct PCB *pcb, int page, int frame) {
             frame_store[index].line = NULL;
         }
     }
-    // write into frame
+
     fclose(script);
+    program->page_table[page] = frame;
     return frame;
 }

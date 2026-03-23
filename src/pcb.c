@@ -14,13 +14,7 @@ int pcb_has_next_instruction(struct PCB *pcb) {
 size_t pcb_next_instruction(struct PCB *pcb) {
     if (pcb->pc >= pcb->line_count) { return (size_t) -1; }
 
-    size_t pc = pcb->pc;
-    int page = pc / FRAME_SIZE;
-    if (pcb->program->page_table[page] == -1) { return (size_t) -1; }
-    int offset = pc % FRAME_SIZE;
-    int frame = pcb->program->page_table[page];
-
-    return frame * FRAME_SIZE + offset;
+    return pcb->pc++;
 }
 
 // 1.2.1.1 set up process sharing
