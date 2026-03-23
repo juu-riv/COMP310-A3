@@ -433,8 +433,15 @@ static struct queue *q = NULL;
 static const struct schedule_policy *policy = NULL;
 
 void handle_page_fault(struct PCB *pcb, int page, struct queue *q) {
-    printf("Page fault! ");
-    load_page_from_FILE(pcb->program, page);
+    int frame = find_free_frame();
+
+    if (frame == -1) {
+        printf("Page fault! ");
+        frame = evict_frame();
+    } else {
+        printf("Page fault!\n");
+    }
+    load_page_from_FILE(pcb->program, page, frame);
 }
 
 // see doc in header file

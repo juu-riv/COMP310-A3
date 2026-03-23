@@ -226,11 +226,13 @@ int load_page(char *lines[FRAME_SIZE], struct program *program, int page) {
 }
 
 // 1.2.2
-int load_page_from_FILE(struct program *program, int page) {
+int load_page_from_FILE(struct program *program, int page, int frame) {
+    /*
     int frame = find_free_frame();
     if (frame == -1) {
         frame = evict_frame();
     }
+    */
 
     frame_table[frame].in_use = 1;
     frame_table[frame].last_use = current_time++;

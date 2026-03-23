@@ -41,4 +41,4 @@ int find_LRU_frame();
 void update_LRU_frame(int frame);
 int evict_frame();
 int load_page(char *lines[FRAME_SIZE], struct program *program, int page);
-int load_page_from_FILE(struct program *program, int page);
+int load_page_from_FILE(struct program *program, int page, int frame);
