@@ -8,6 +8,10 @@
 #define true 1
 #define false 0
 
+struct memory_struct shellmemory[MEM_SIZE];
+struct program_line frame_store[FRAME_STORE_SIZE];
+struct frame frame_table[FRAME_NUM];
+
 /*
 // helper functions
 int match(char *model, char *var) {

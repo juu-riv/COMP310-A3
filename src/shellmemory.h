@@ -22,10 +22,6 @@ struct frame {
     struct program *owner;
 };
 
-struct memory_struct shellmemory[MEM_SIZE];
-struct program_line frame_store[FRAME_STORE_SIZE];
-struct frame frame_table[FRAME_NUM];
-
 void mem_init();
 char *mem_get_value(char *var);
 void mem_set_value(char *var, char *value);

@@ -532,7 +532,7 @@ int my_exec(char *args[], int args_size, bool MT) {
 
     if (!background_exec) {
         // normal exec
-        reset_linememory_allocator();
+        //reset_linememory_allocator();
         assert(!q);
         q = alloc_queue();
     } else {
@@ -561,7 +561,7 @@ int my_exec(char *args[], int args_size, bool MT) {
     }
 
     if (background && !background_exec) {
-        struct PCB *pcb = create_process_from_FILE(stdin); // cheat to read until EOF char
+        struct PCB *pcb = create_process_from_FILE(stdin, "background"); // cheat to read until EOF char
         if (!pcb) {
             printf("Failed to create STDIN process\n");
             goto cleanup;

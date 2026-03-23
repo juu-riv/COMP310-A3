@@ -1,10 +1,12 @@
 #pragma once
+#include "pcb.h"
 #include "queue.h"
 #include "stdbool.h"
 
 // A collection of functions that collectively implement the logic of a
 // scheduling policy. Requires a separate client to drive the action.
 struct schedule_policy {
+
     // Run the given PCB. Return the given PCB if it should be re-scheduled,
     // otherwise clean up the PCB and return NULL.
     struct PCB *(*run_pcb)(struct PCB*);

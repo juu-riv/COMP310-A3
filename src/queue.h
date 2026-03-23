@@ -1,6 +1,5 @@
 #pragma once
 #include <stdbool.h>
-#include "schedule_policy.h"
 
 struct queue {
     struct PCB *head;
@@ -11,7 +10,7 @@ struct queue *alloc_queue();
 void free_queue(struct queue *q);
 
 
-struct PCB *program_already_scheduled(struct queue *q, char *name);
+struct PCB *program_already_scheduled(struct queue *q, const char *name);
 
 
 void enqueue_ignoring_priority(struct queue *q, struct PCB *pcb);

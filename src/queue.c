@@ -22,10 +22,10 @@ void free_queue(struct queue *q) {
     free(q);
 }
 
-struct PCB *program_already_scheduled(struct queue *q, char *name) {
+struct PCB *program_already_scheduled(struct queue *q, const char *name) {
     struct PCB *p = q->head;
     while (p) {
-        if (strcmp(p->name, name) == 0) return p;
+        if (strcmp(p->program->name, name) == 0) return p;
         p = p->next;
     }
     return NULL;
@@ -111,7 +111,7 @@ void __debug_with_age(struct queue *q) {
     struct PCB *pcb = q->head;
     printf("q");
     while (pcb) {
-        printf(" -> %ld %s", pcb->duration, pcb->name);
+        printf(" -> %ld %s", pcb->duration, pcb->program->name);
         pcb = pcb->next;
     }
     printf("\n");

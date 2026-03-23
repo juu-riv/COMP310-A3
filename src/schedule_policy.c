@@ -1,6 +1,7 @@
 #include <string.h>
 #include "interpreter.h"
 #include "schedule_policy.h"
+#include "queue.h"
 #include "stdbool.h"
 
 #define MAKE_PREEMPTIVE_FN(n)                        \
