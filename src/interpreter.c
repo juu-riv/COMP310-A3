@@ -428,10 +428,37 @@ void runSchedule(struct queue *q, const struct schedule_policy *policy) {
     }
 }
 
+static int background = false;
+static struct queue *q = NULL;
+static const struct schedule_policy *policy = NULL;
+
+void handle_page_fault(struct PCB *pcb, int page, struct queue *q) {
+    printf("Page fault!\n");
+    int frame = find_free_frame();
+    if (frame == -1) {
+        frame = evict_frame();
+    }
+    load_page_from_FILE(pcb, page, frame);
+    pcb->program->page_table[page] = frame;
+    policy->enqueue(q, pcb);
+}
+
 // see doc in header file
 struct PCB *run_pcb_to_completion(struct PCB *pcb) {
     while (pcb_has_next_instruction(pcb)) {
         size_t instr = pcb_next_instruction(pcb);
+        if (instr == (size_t) -1) {
+            int page = pcb->pc / FRAME_SIZE;
+
+            if (pcb->program->page_table[page] == -1) {
+                handle_page_fault(pcb, page, q);
+                return pcb;
+            }
+            return NULL;
+        }
+        int page = (pcb->pc - 1) / FRAME_SIZE;
+        int frame = pcb->program->page_table[page];
+        update_LRU_frame(frame);
         parseInput(get_line(instr));
     }
     free_pcb(pcb);
@@ -443,6 +470,19 @@ struct PCB *run_pcb_for_n_steps(struct PCB *pcb, size_t n) {
     debug("run n steps: n is %ld\n", n);
     for (; n && pcb_has_next_instruction(pcb); --n) {
         size_t instr = pcb_next_instruction(pcb);
+
+        if (instr == (size_t) -1) {
+            int page = pcb->pc / FRAME_SIZE;
+
+            if (pcb->program->page_table[page] == -1) {
+                handle_page_fault(pcb, page, q);
+                return pcb;
+            }
+            return NULL;
+        }
+        int page = (pcb->pc - 1) / FRAME_SIZE;
+        int frame = pcb->program->page_table[page];
+        update_LRU_frame(frame);
         parseInput(get_line(instr));
     }
     debug("run n steps: looped to %ld\n", n);
@@ -457,12 +497,6 @@ struct PCB *run_pcb_for_n_steps(struct PCB *pcb, size_t n) {
         return NULL;
     }
 }
-
-static int background = false;
-static struct queue *q = NULL;
-static const struct schedule_policy *policy = NULL;
-
-
 
 void *scheduler_worker(void *arg) {
     // what the thread will do until it dies

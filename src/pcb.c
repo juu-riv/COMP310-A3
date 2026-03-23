@@ -10,11 +10,13 @@ int pcb_has_next_instruction(struct PCB *pcb) {
     return pcb->pc < pcb->line_count;
 }
 
+// 1.2.2 extend the OS shell with demand paging
 size_t pcb_next_instruction(struct PCB *pcb) {
-    if (pcb->pc >= pcb->line_count) return (size_t)-1;
+    if (pcb->pc >= pcb->line_count) { return (size_t) -1; }
 
-    size_t pc = pcb->pc++;
+    size_t pc = pcb->pc;
     int page = pc / FRAME_SIZE;
+    if (pcb->program->page_table[page] == -1) { return (size_t) -1; }
     int offset = pc % FRAME_SIZE;
     int frame = pcb->program->page_table[page];
 
@@ -73,15 +75,22 @@ struct PCB *create_process_from_FILE(FILE *script, const char *filename) {
                 capacity *= 2;
                 pcb->program->page_table = realloc(pcb->program->page_table, sizeof(size_t) * capacity);
             }
-
-            int frame = load_page(lines, pcb->program, pcb->program->page_count);
-            if (frame == -1) {
-                free_pcb(pcb);
-                fclose(script);
-                return NULL;
+            // 1.2.2.2 code loading
+            size_t page = pcb->program->page_count;
+            if (page < 2) {
+                int frame = load_page(lines, pcb->program, pcb->program->page_count);
+                if (frame == -1) {
+                    free_pcb(pcb);
+                    fclose(script);
+                    return NULL;
+                }
+                pcb->program->page_table[pcb->program->page_count] = frame;
             }
+            else {
+                pcb->program->page_table[pcb->program->page_count] = -1;
+            }
+            pcb->program->page_count++;
 
-            pcb->program->page_table[pcb->program->page_count++] = frame;
 
             for (int i = 0; i < FRAME_SIZE; i++) {
                 free(lines[i]);
@@ -97,14 +106,20 @@ struct PCB *create_process_from_FILE(FILE *script, const char *filename) {
             pcb->program->page_table = realloc(pcb->program->page_table, sizeof(size_t) * capacity);
         }
 
-        int frame = load_page(lines, pcb->program, pcb->program->page_count);
-        if (frame == -1) {
-            free_pcb(pcb);
-            fclose(script);
-            return NULL;
+        size_t page = pcb->program->page_count;
+        if (page < 2) {
+            int frame = load_page(lines, pcb->program, pcb->program->page_count);
+            if (frame == -1) {
+                free_pcb(pcb);
+                fclose(script);
+                return NULL;
+            }
+            pcb->program->page_table[pcb->program->page_count] = frame;
         }
-
-        pcb->program->page_table[pcb->program->page_count++] = frame;
+        else {
+            pcb->program->page_table[pcb->program->page_count] = -1;
+        }
+        pcb->program->page_count++;
 
         for (int i = 0; i < FRAME_SIZE; i++) {
             if (lines[i] != NULL) {

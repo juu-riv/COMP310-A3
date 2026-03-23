@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <limits.h>
 #include <assert.h>
 #include "shellmemory.h"
 
@@ -8,6 +9,7 @@
 #define true 1
 #define false 0
 
+size_t current_time = 0;
 struct memory_struct shellmemory[MEM_SIZE];
 struct program_line frame_store[FRAME_STORE_SIZE];
 struct frame frame_table[FRAME_NUM];
@@ -140,6 +142,37 @@ int find_free_frame() {
     return -1;
 }
 
+// 1.2.3
+int find_LRU_frame() {
+    int frame = -1;
+    int least_recently_updated = INT_MAX;
+    for (int i = 0; i < FRAME_NUM; i++) {
+        if (frame_table[i].last_use < least_recently_updated) {
+            frame = i;
+            least_recently_updated = frame_table[i].last_use;
+        }
+    }
+    return frame;
+}
+
+void update_LRU_frame(int frame) {
+    frame_table[frame].last_use = current_time++;
+}
+
+// 1.2.2
+int evict_frame() {
+    int victim = find_LRU_frame();
+    printf("Victim page contents:\n");
+    for (int i = 0; i < FRAME_SIZE; i++) {
+        int index = victim * FRAME_SIZE + i;
+        if (frame_store[index].line) {
+            printf("%s", frame_store[index].line);
+            free(frame_store[index].line);
+        }
+    }
+    printf("End of victim page contents.\n")
+}
+
 int load_page(char *lines[FRAME_SIZE], struct program *program, int page_number) {
     int frame = find_free_frame();
     if (frame == -1) {
@@ -147,6 +180,7 @@ int load_page(char *lines[FRAME_SIZE], struct program *program, int page_number)
     }
 
     frame_table[frame].in_use = 1;
+    frame_table[frame].last_use = current_time++;
     frame_table[frame].owner = program;
     frame_table[frame].page_number = page_number;
 
@@ -165,5 +199,42 @@ int load_page(char *lines[FRAME_SIZE], struct program *program, int page_number)
             frame_store[index].line = NULL;
         }
     }
+    return frame;
+}
+
+// 1.2.2
+int load_page_from_FILE(struct PCB *pcb, int page, int frame) {
+    frame_table[frame].in_use = 1;
+    frame_table[frame].last_use = current_time++;
+    frame_table[frame].owner = pcb->program;
+    frame_table[frame].page_number = page;
+
+    // reopen file (pcb->program->name)
+    FILE *script = fopen(pcb->program->name, "rt");
+    if (!script) {
+        perror("failed to open file for create_process");
+        return -1;
+    }
+    // skip to correct lines
+    char linebuf[MAX_USER_INPUT];
+    int start_line = page * FRAME_SIZE;
+    int current_line = 0;
+    while (current_line < start_line && fgets(linebuf, MAX_USER_INPUT, script) != NULL) {
+        current_line++;
+    }
+    // read three lines
+    for (int i = 0; i < FRAME_SIZE; i++) {
+        int index = frame * FRAME_SIZE + i;
+        if (fgets(linebuf, MAX_USER_INPUT, script) != NULL) {
+            frame_store[index].allocated = 1;
+            frame_store[index].line = strdup(linebuf);
+        }
+        else {
+            frame_store[index].allocated = 1;
+            frame_store[index].line = NULL;
+        }
+    }
+    // write into frame
+    fclose(script);
     return frame;
 }

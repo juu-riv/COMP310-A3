@@ -37,4 +37,7 @@ const char *get_line(size_t instr);
 
 void init_frame_store(void);
 int find_free_frame(void);
+int find_LRU_frame();
+void update_LRU_frame(int frame);
 int load_page(char *lines[FRAME_SIZE], struct program *program, int page_number);
+int load_page_from_FILE(struct PCB *pcb, int page, int frame);
